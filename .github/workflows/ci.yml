@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Restore locked dependencies
+        run: |
+          dotnet restore GarnetService.slnx --locked-mode --disable-parallel
+
+      - name: Build
+        run: dotnet build GarnetService.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test GarnetService.slnx --configuration Release --no-build
+
+      - name: Check formatting
+        run: dotnet format GarnetService.slnx --verify-no-changes --no-restore
+
+      - name: Test service-account ownership
+        run: |
+          ./test/deploy/account-ownership-tests.sh
+          ./test/deploy/environment-file-tests.sh
+          ./test/release-script-tests.sh
+
+      - name: Check shell scripts
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends --yes shellcheck
+          bash -n build/*.sh deploy/*.sh test/*.sh test/deploy/*.sh
+          shellcheck build/*.sh deploy/*.sh test/*.sh test/deploy/*.sh
+
+      - name: Verify systemd unit
+        run: ./build/verify-systemd.sh
+
+      - name: Check vulnerable dependencies
+        run: ./build/check-vulnerable-packages.sh
+
+  publish:
+    name: Publish ${{ matrix.runtime }}
+    needs: validate
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        runtime: [linux-x64, linux-arm64]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Install .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          global-json-file: global.json
+
+      - name: Publish release
+        run: ./build/release.sh ${{ matrix.runtime }}
+
+      - name: Test self-contained binary
+        if: matrix.runtime == 'linux-x64'
+        run: ./test/published-binary-tests.sh artifacts/publish/linux-x64
+
+      - name: Archive release
+        run: |
+          tar \
+            --create \
+            --gzip \
+            --file "artifacts/GarnetService-${{ matrix.runtime }}.tar.gz" \
+            --directory "artifacts/publish/${{ matrix.runtime }}" \
+            .
+
+      - name: Upload release
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: GarnetService-${{ matrix.runtime }}
+          path: artifacts/GarnetService-${{ matrix.runtime }}.tar.gz
+          if-no-files-found: error
+          archive: false

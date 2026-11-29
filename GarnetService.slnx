@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GarnetService/GarnetService.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/GarnetService.UnitTests/GarnetService.UnitTests.csproj" />
+  </Folder>
+</Solution>

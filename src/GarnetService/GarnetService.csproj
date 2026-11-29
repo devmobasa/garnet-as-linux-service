@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk.Worker">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <NoDefaultLaunchSettingsFile>true</NoDefaultLaunchSettingsFile>
+    <AnalysisLevel>latest-all</AnalysisLevel>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ServerGarbageCollection>true</ServerGarbageCollection>
+    <Version>0.1.0</Version>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+
+    <DebugType>none</DebugType>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <PublishTrimmed>false</PublishTrimmed>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GarnetService.UnitTests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Garnet" Version="2.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../deploy/account-ownership.sh" Link="account-ownership.sh" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../deploy/environment-file.sh" Link="environment-file.sh" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../deploy/garnet.service" Link="garnet.service" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../deploy/install.sh" Link="install.sh" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../deploy/start.sh" Link="start.sh" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../deploy/uninstall.sh" Link="uninstall.sh" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <Target Name="CopyDotNetRuntimeNotices" AfterTargets="Publish" Condition="'$(SelfContained)' == 'true'">
+    <ItemGroup>
+      <DotNetRuntimePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <Error Condition="'@(DotNetRuntimePack)' == ''" Text="The .NET runtime pack is required to publish its license and notices." />
+    <Copy SourceFiles="@(DotNetRuntimePack->'%(PackageDirectory)/LICENSE.TXT');@(DotNetRuntimePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')"
+          DestinationFolder="$(PublishDir)/licenses/dotnet-runtime" />
+  </Target>
+</Project>
